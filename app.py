@@ -415,24 +415,11 @@ def dum_info(zaplaceno_splatek=None):
 
 
 # ---------------------------------------------------------------- UI
-st.set_page_config(page_title="FinanceBoard", page_icon="💰", layout="wide")
+st.set_page_config(page_title="FinanceBoard", page_icon="💰",
+                   layout="centered")
 init_db()
 
-st.markdown("""
-<style>
-.stApp { background-color: #fbfcfb; }
-.karta { background: #ffffff; border: 1px solid #dde7dd; border-radius: 12px;
-         padding: 16px; margin-bottom: 12px; }
-.hero { background: #166534; color: #ffffff; border-radius: 12px;
-        padding: 20px 22px; margin-bottom: 12px; }
-.hero .cislo { font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-               font-size: 2.2rem; font-weight: 700; line-height: 1.1; }
-.mon { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.muted { color: #5b6b5b; }
-</style>
-""", unsafe_allow_html=True)
-
-st.title("💰 FinanceBoard – finance pod kontrolou pro dva")
+st.title("💰 FinanceBoard")
 st.caption("Ruční režim: nic se samo nestrhává ani nezapisuje. "
            "Příjmy a výdaje zadáváte ručně v záložce Pohyby, šablony "
            "v záložce Platby jsou jen podkladem pro ruční zápis.")
@@ -470,29 +457,18 @@ def _sync_mesic(klic):
 
 
 def prepinac_mesice(klic):
+    """Přepínač měsíce: jen nativní selectbox, žádné vlastní
+    tlačítka Předchozí / Další (na mobilu byla nečitelná)."""
     moznosti = _moznosti_mesicu()
-    c1, c2, c3 = st.columns([1, 3, 1])
-    dalsi_zakazano = ((st.session_state["rok"], st.session_state["mesic"])
-                      >= (dnes.year, dnes.month))
-    if c1.button("◀ Předchozí", key=f"prev_{klic}"):
-        y, m = st.session_state["rok"], st.session_state["mesic"]
-        m -= 1
-        if m == 0:
-            m, y = 12, y - 1
-        if (y, m) >= (2026, 1):
-            st.session_state["rok"], st.session_state["mesic"] = y, m
-            st.rerun()
-    c2.selectbox("Měsíc", moznosti, index=_mesic_index(),
+    st.selectbox("Měsíc", moznosti, index=_mesic_index(),
                  format_func=lambda v: mesic_nazev(v[0], v[1]),
                  key=f"vyber_{klic}", on_change=_sync_mesic,
-                 args=(f"vyber_{klic}",), label_visibility="collapsed")
-    if c3.button("Další ▶", key=f"next_{klic}", disabled=dalsi_zakazano):
-        y, m = st.session_state["rok"], st.session_state["mesic"]
-        m += 1
-        if m == 13:
-            m, y = 1, y + 1
-        if (y, m) <= (dnes.year, dnes.month):
-            st.session_state["rok"], st.session_state["mesic"] = y, m
+                 args=(f"vyber_{klic}",))
+    if ((st.session_state["rok"], st.session_state["mesic"])
+            < (dnes.year, dnes.month)):
+        if st.button("Zpět na aktuální měsíc", key=f"aktualni_{klic}"):
+            st.session_state["rok"], st.session_state["mesic"] = (
+                dnes.year, dnes.month)
             st.rerun()
 
 
@@ -501,7 +477,7 @@ mesic = st.session_state["mesic"]
 prepinac_mesice("hlavni")
 
 # Trvale viditelné tlačítko Přidat pohyb (místo plovoucího tlačítka)
-if st.button("＋ Přidat pohyb", type="primary", width="stretch"):
+if st.button("+ Přidat pohyb", type="primary", width="stretch"):
     st.session_state["show_add"] = not st.session_state.get("show_add",
                                                             False)
     st.session_state.pop("edit_id", None)
@@ -511,12 +487,9 @@ s = mesicni_soucty(df, rok, mesic)
 
 
 def karta_metric(nazev, hodnota, podtext=""):
-    st.markdown(
-        f'<div class="karta"><div class="muted">{nazev}</div>'
-        f'<div class="mon" style="font-size:1.4rem;font-weight:700;">'
-        f'{hodnota}</div>'
-        f'<div class="muted">{podtext}</div></div>',
-        unsafe_allow_html=True)
+    """Hlavní číslo jako nativní st.metric – kontrast řeší
+    Streamlit sám, žádné vlastní barvy ani fonty."""
+    st.metric(nazev, hodnota, help=podtext or None)
 
 
 def formular_pohybu(prefix, edit_id=None):
@@ -550,18 +523,16 @@ def formular_pohybu(prefix, edit_id=None):
         typ = st.radio("Typ", ["Výdaj", "Příjem"],
                        index=0 if vychozi["typ"] == "Výdaj" else 1,
                        horizontal=True)
-        f1, f2 = st.columns(2)
-        castka = f1.number_input("Částka (Kč)", min_value=0.0, step=100.0,
+        castka = st.number_input("Částka (Kč)", min_value=0.0, step=100.0,
                                  value=float(vychozi["castka"]))
-        datum = f2.date_input("Datum", value=vychozi["datum"])
+        datum = st.date_input("Datum", value=vychozi["datum"])
         kategorie = st.selectbox("Kategorie", kat_moznosti,
                                  index=kat_moznosti.index(
                                      vychozi["kategorie"]))
-        f3, f4 = st.columns(2)
-        obalka = f3.selectbox("Obálka", OBALKY,
+        obalka = st.selectbox("Obálka", OBALKY,
                               index=OBALKY.index(vychozi["obalka"])
                               if vychozi["obalka"] in OBALKY else 0)
-        osoba = f4.selectbox("Osoba", OSOBY,
+        osoba = st.selectbox("Osoba", OSOBY,
                              index=OSOBY.index(vychozi["osoba"])
                              if vychozi["osoba"] in OSOBY else 2)
         poznamka = st.text_input("Poznámka", value=vychozi["poznamka"],
@@ -602,42 +573,40 @@ tab_prehled, tab_pohyby, tab_platby, tab_cile, tab_domacnost, tab_grafy = \
     st.tabs(["Přehled", "Pohyby", "Platby", "Cíle", "Domácnost", "Grafy"])
 
 with tab_prehled:
-    # Zelená hero karta Bezpečně utratitelné
+    # Zelená hero karta Bezpečně utratitelné – jediný vlastní
+    # prvek vzhledu: tmavě zelené pozadí + bílý text, kontrast
+    # je záměrně explicitní (pozadí i text najednou), takže se
+    # nerozbije ani v tmavém režimu telefonu.
     st.markdown(
-        f'<div class="hero"><div>Bezpečně utratitelné</div>'
-        f'<div class="cislo">{kc(s["bezpecne"])}</div>'
-        f'<div>jen ze skutečně zadaných pohybů v obálce Domácnost'
+        '<div style="background:#166534;color:#ffffff;'
+        'border-radius:12px;padding:20px 22px;margin-bottom:12px;">'
+        '<div>Bezpečně utratitelné</div>'
+        '<div style="font-size:2rem;font-weight:700;line-height:1.15;">'
+        f'{kc(s["bezpecne"])}</div>'
+        '<div>jen ze skutečně zadaných pohybů v obálce Domácnost'
         f' za {mesic_nazev(rok, mesic)}</div></div>',
         unsafe_allow_html=True)
-    k1, k2 = st.columns(2)
-    with k1:
-        karta_metric("Odloženo tento měsíc", kc(s["odlozeno"]),
-                     "Rezerva + Byznys")
-    with k2:
-        karta_metric("Míra úspor",
-                     "–" if s["mira"] is None else f"{s['mira']:.1f} %",
-                     "odloženo / příjmy")
-    k3, k4 = st.columns(2)
-    with k3:
-        karta_metric("Příjmy", kc(s["prijmy"]))
-    with k4:
-        karta_metric("Výdaje", kc(s["vydaje"]))
+    # Hlavní čísla pod sebou, jednosloupcově – na mobilu čitelná.
+    karta_metric("Odloženo tento měsíc", kc(s["odlozeno"]),
+                 "Rezerva + Byznys")
+    karta_metric("Míra úspor",
+                 "–" if s["mira"] is None else f"{s['mira']:.1f} %",
+                 "odloženo / příjmy")
+    karta_metric("Příjmy", kc(s["prijmy"]))
+    karta_metric("Výdaje", kc(s["vydaje"]))
 
     if s["prijmy"] == 0 and s["vydaje"] == 0:
-        st.markdown('<div class="karta"><b>Začni prvním pohybem</b><br>'
-                    '<span class="muted">Pro tento měsíc zatím nejsou '
-                    'zadané žádné pohyby. Hlavní čísla se počítají jen '
-                    'ze zadaných pohybů, takže zatím ukazují 0 Kč.'
-                    '</span></div>', unsafe_allow_html=True)
-        b1, b2 = st.columns(2)
-        if b1.button("＋ Přidat první pohyb", type="primary",
+        st.info("Začni prvním pohybem. Pro tento měsíc zatím nejsou "
+                "zadané žádné pohyby. Hlavní čísla se počítají jen "
+                "ze zadaných pohybů, takže zatím ukazují 0 Kč.")
+        if st.button("Přidat první pohyb", type="primary",
                      key="prvni_pohyb"):
             st.session_state["show_add"] = True
             st.rerun()
-        if b2.button("Importovat CSV", key="import_csv_prazdny"):
+        if st.button("Importovat CSV", key="import_csv_prazdny"):
             st.session_state["show_add"] = False
             st.session_state["jit_na_csv"] = True
-            st.info("CSV import najdeš v záložce Pohyby níže na stránce.")
+            st.info("CSV import najdeš v záložce Pohyby.")
 
     st.subheader("Obálky")
     for nazev in OBALKY:
@@ -649,19 +618,17 @@ with tab_prehled:
             vydano_mes = float(m_mes.loc[(m_mes["obalka"] == nazev)
                                          & (m_mes["typ"] == "Výdaj"),
                                          "castka"].sum())
-        st.markdown(
-            f'<div class="karta"><span style="color:{meta["barva"]}">●</span>'
-            f' <b>{nazev}</b> &nbsp; <span class="mon">{kc(zustatek)}</span>'
-            f'<br><span class="muted">Tento měsíc odešlo: {kc(vydano_mes)}'
-            + (f' &nbsp;•&nbsp; měsíční limit: {kc(meta["limit"])}'
-               if meta["limit"] else '')
-            + (f' &nbsp;•&nbsp; cíl: {kc(meta["cil"])}'
-               if meta["cil"] else '')
-            + '</span></div>', unsafe_allow_html=True)
-        if meta["cil"]:
-            st.progress(min(max(zustatek / meta["cil"], 0.0), 1.0))
-        if meta["limit"] and vydano_mes:
-            st.progress(min(vydano_mes / meta["limit"], 1.0))
+        with st.container(border=True):
+            st.write(f"**{nazev}**")
+            st.metric("Zůstatek obálky", kc(zustatek))
+            st.write(f"Tento měsíc odešlo: {kc(vydano_mes)}")
+            if meta["limit"]:
+                st.write(f"Měsíční limit: {kc(meta['limit'])}")
+            if meta["cil"]:
+                st.write(f"Cíl: {kc(meta['cil'])}")
+                st.progress(min(max(zustatek / meta["cil"], 0.0), 1.0))
+            if meta["limit"] and vydano_mes:
+                st.progress(min(vydano_mes / meta["limit"], 1.0))
 
     sest = sest_mesicu(df, rok, mesic)
     if any(r["prijmy"] or r["vydaje"] for r in sest):
@@ -701,10 +668,9 @@ with tab_pohyby:
     st.subheader("Evidence pohybů")
     hledat = st.text_input("Vyhledávání", value="",
                            placeholder="Hledat v poznámce nebo kategorii")
-    f1, f2 = st.columns(2)
-    filtr_obalka = f1.selectbox("Obálka", ["Vše"] + OBALKY)
+    filtr_obalka = st.selectbox("Obálka", ["Vše"] + OBALKY)
     kat_v_datech = sorted(set(df["kategorie"])) if not df.empty else []
-    filtr_kat = f2.selectbox("Kategorie", ["Vše"] + kat_v_datech)
+    filtr_kat = st.selectbox("Kategorie", ["Vše"] + kat_v_datech)
     zobrazeno = df
     if not zobrazeno.empty:
         if filtr_obalka != "Vše":
@@ -727,16 +693,17 @@ with tab_pohyby:
                 "id", ascending=False)
             for r in den.itertuples():
                 znam = "+" if r.typ == "Příjem" else "−"
-                c_info, c_upr, c_smaz = st.columns([5, 1, 1])
-                c_info.write(f"{r.typ} • {r.kategorie} • {r.obalka} • "
+                with st.container(border=True):
+                    st.write(f"{r.typ} • {r.kategorie} • {r.obalka} • "
                              f"**{znam}{kc(r.castka)}**"
                              + (f" • {r.poznamka}" if r.poznamka else ""))
-                if c_upr.button("✏️", key=f"upr_{r.id}"):
-                    st.session_state["edit_id"] = int(r.id)
-                    st.rerun()
-                if c_smaz.button("🗑️", key=f"smaz_{r.id}"):
-                    smaz_pohyb(int(r.id))
-                    st.rerun()
+                    b_upr, b_smaz = st.columns(2)
+                    if b_upr.button("Upravit", key=f"upr_{r.id}"):
+                        st.session_state["edit_id"] = int(r.id)
+                        st.rerun()
+                    if b_smaz.button("Smazat", key=f"smaz_{r.id}"):
+                        smaz_pohyb(int(r.id))
+                        st.rerun()
         st.download_button("Stáhnout evidenci jako CSV",
                            zobrazeno.to_csv(index=False).encode("utf-8"),
                            "financeboard_pohyby.csv", "text/csv")
@@ -781,13 +748,12 @@ with tab_pohyby:
                             return sloupce.index(s_)
                     return 0
 
-                g1, g2, g3 = st.columns(3)
-                s_datum = g1.selectbox("Sloupec: datum", sloupce,
+                s_datum = st.selectbox("Sloupec: datum", sloupce,
                                        index=odhad(["datum", "date"]))
-                s_castka = g2.selectbox("Sloupec: částka", sloupce,
+                s_castka = st.selectbox("Sloupec: částka", sloupce,
                                         index=odhad(["částka", "castka",
                                                      "amount", "objem"]))
-                s_popis = g3.selectbox("Sloupec: popis / poznámka", sloupce,
+                s_popis = st.selectbox("Sloupec: popis / poznámka", sloupce,
                                        index=odhad(["popis", "poznámk",
                                                     "zpráva", "protiúčet",
                                                     "název"]))
@@ -842,10 +808,9 @@ with tab_platby:
                             "obvykla_castka"].sum())
         man = float(akt.loc[akt["osoba"] == "Manželka",
                             "obvykla_castka"].sum())
-        m1, m2, m3 = st.columns(3)
-        m1.metric("Pevné náklady celkem", kc(celkem))
-        m2.metric("Společné (polovina)", kc(spol / 2))
-        m3.metric("Ondřej navíc / manželka navíc",
+        st.metric("Pevné náklady celkem", kc(celkem))
+        st.metric("Společné (polovina)", kc(spol / 2))
+        st.metric("Ondřej navíc / manželka navíc",
                   f"{kc(ond)} / {kc(man)}")
         st.caption(f"Společné šablony: {kc(spol)} měsíčně, každý "
                    f"platí polovinu {kc(spol / 2)}.")
@@ -889,39 +854,42 @@ with tab_platby:
 
     for r in sab.itertuples():
         stav = "" if r.aktivni == 1 else " (pozastavená)"
-        c_info, c_zap, c_upr, c_poz, c_smaz = st.columns([4, 1, 1, 1, 1])
-        c_info.write(f"**{r.nazev}**{stav} • {kc(r.obvykla_castka)} • "
+        with st.container(border=True):
+            st.write(f"**{r.nazev}**{stav} • {kc(r.obvykla_castka)} • "
                      f"{r.kategorie} • {r.obalka} • {r.osoba}")
-        if c_zap.button("Zapsat", key=f"zap_{r.id}",
-                        disabled=(r.aktivni != 1)):
-            pridej_pohyb(dnes, "Výdaj", r.kategorie, r.obalka, r.osoba,
-                         float(r.obvykla_castka), r.nazev, zdroj="šablona")
-            st.success(f"Zapsáno: {r.nazev} – {kc(r.obvykla_castka)}.")
-            st.rerun()
-        if c_upr.button("✏️", key=f"bupr_{r.id}"):
-            st.session_state["edit_bill_id"] = int(r.id)
-            st.rerun()
-        if c_poz.button("⏸️" if r.aktivni == 1 else "▶️",
-                        key=f"bpoz_{r.id}"):
-            with db() as c:
-                c.execute("UPDATE sablony_vydaju SET aktivni=? WHERE id=?",
-                          (0 if r.aktivni == 1 else 1, int(r.id)))
-            st.rerun()
-        if c_smaz.button("🗑️", key=f"bsmaz_{r.id}"):
-            with db() as c:
-                c.execute("DELETE FROM sablony_vydaju WHERE id=?",
-                          (int(r.id),))
-            st.rerun()
+            if st.button("Zapsat jako pohyb", key=f"zap_{r.id}",
+                         disabled=(r.aktivni != 1)):
+                pridej_pohyb(dnes, "Výdaj", r.kategorie, r.obalka,
+                             r.osoba, float(r.obvykla_castka), r.nazev,
+                             zdroj="šablona")
+                st.success(f"Zapsáno: {r.nazev} – "
+                           f"{kc(r.obvykla_castka)}.")
+                st.rerun()
+            b_upr, b_poz, b_smaz = st.columns(3)
+            if b_upr.button("Upravit", key=f"bupr_{r.id}"):
+                st.session_state["edit_bill_id"] = int(r.id)
+                st.rerun()
+            if b_poz.button("Pozastavit" if r.aktivni == 1 else "Obnovit",
+                            key=f"bpoz_{r.id}"):
+                with db() as c:
+                    c.execute("UPDATE sablony_vydaju SET aktivni=? "
+                              "WHERE id=?",
+                              (0 if r.aktivni == 1 else 1, int(r.id)))
+                st.rerun()
+            if b_smaz.button("Smazat", key=f"bsmaz_{r.id}"):
+                with db() as c:
+                    c.execute("DELETE FROM sablony_vydaju WHERE id=?",
+                              (int(r.id),))
+                st.rerun()
 
     st.subheader("Přidat šablonu")
     with st.form("nova_sablona", clear_on_submit=True):
-        n1, n2 = st.columns(2)
-        nazev_n = n1.text_input("Název šablony")
-        castka_n = n2.number_input("Částka (Kč)", min_value=0.0,
+        nazev_n = st.text_input("Název šablony")
+        castka_n = st.number_input("Částka (Kč)", min_value=0.0,
                                    step=100.0)
-        kat_n = n1.selectbox("Kategorie", KATEGORIE)
-        oba_n = n2.selectbox("Obálka", OBALKY)
-        oso_n = n1.selectbox("Osoba", OSOBY, index=2)
+        kat_n = st.selectbox("Kategorie", KATEGORIE)
+        oba_n = st.selectbox("Obálka", OBALKY)
+        oso_n = st.selectbox("Osoba", OSOBY, index=2)
         if st.form_submit_button("Přidat šablonu", type="primary") \
                 and nazev_n.strip() and castka_n > 0:
             with db() as c:
@@ -941,20 +909,21 @@ with tab_cile:
         stav = "" if r.aktivni == 1 else " (pozastavený)"
         pokrok = (float(r.nasporeno) / float(r.cilova_castka)
                   if float(r.cilova_castka) else 0.0)
-        st.markdown(
-            f'<div class="karta"><b>{r.nazev}</b>{stav}<br>'
-            f'<span class="mon">{kc(r.nasporeno)} z {kc(r.cilova_castka)}'
-            f'</span> &nbsp;•&nbsp; {pokrok * 100:.0f} %'
-            + (f' &nbsp;•&nbsp; termín: {r.termin}' if r.termin else '')
-            + '</div>', unsafe_allow_html=True)
-        st.progress(min(max(pokrok, 0.0), 1.0))
-        c_u, c_s = st.columns(2)
-        if c_u.button("✏️ Upravit cíl", key=f"cupr_{r.id}"):
-            st.session_state["edit_goal_id"] = int(r.id)
-        if c_s.button("🗑️ Smazat cíl", key=f"csmaz_{r.id}"):
-            with db() as c:
-                c.execute("DELETE FROM cile WHERE id=?", (int(r.id),))
-            st.rerun()
+        with st.container(border=True):
+            st.write(f"**{r.nazev}**{stav}")
+            st.metric("Naspořeno",
+                      f"{kc(r.nasporeno)} z {kc(r.cilova_castka)}",
+                      f"{pokrok * 100:.0f} %")
+            if r.termin:
+                st.write(f"Termín: {r.termin}")
+            st.progress(min(max(pokrok, 0.0), 1.0))
+            c_u, c_s = st.columns(2)
+            if c_u.button("Upravit cíl", key=f"cupr_{r.id}"):
+                st.session_state["edit_goal_id"] = int(r.id)
+            if c_s.button("Smazat cíl", key=f"csmaz_{r.id}"):
+                with db() as c:
+                    c.execute("DELETE FROM cile WHERE id=?", (int(r.id),))
+                st.rerun()
     if st.session_state.get("edit_goal_id") is not None:
         gid = int(st.session_state["edit_goal_id"])
         with db() as c:
@@ -1011,17 +980,16 @@ with tab_domacnost:
              "a výdaje se zadávají v záložce Pohyby – tyhle částky "
              "se samy nikam nezapisují.")
     with st.form("domacnost_prijmy"):
-        h1, h2 = st.columns(2)
-        p_o = h1.number_input("Ondřej – čistý příjem (Kč/měs.)",
+        p_o = st.number_input("Ondřej – čistý příjem (Kč/měs.)",
                               min_value=0.0, step=500.0,
                               value=float(get("prijem_ondrej")))
-        p_m = h2.number_input("Manželka – čistý příjem (Kč/měs.)",
+        p_m = st.number_input("Manželka – čistý příjem (Kč/měs.)",
                               min_value=0.0, step=500.0,
                               value=float(get("prijem_manzelka")))
-        s_o = h1.number_input("Ondřej – stravenky (Kč/měs.)",
+        s_o = st.number_input("Ondřej – stravenky (Kč/měs.)",
                               min_value=0.0, step=100.0,
                               value=float(get("stravenky_ondrej")))
-        s_m = h2.number_input("Manželka – stravenky (Kč/měs.)",
+        s_m = st.number_input("Manželka – stravenky (Kč/měs.)",
                               min_value=0.0, step=100.0,
                               value=float(get("stravenky_manzelka")))
         if st.form_submit_button("Uložit příjmy a stravenky"):
@@ -1047,16 +1015,14 @@ with tab_domacnost:
             ("Manželka", get("prijem_manzelka"),
              get("stravenky_manzelka"), vlastni_m)]:
         zbyva = prijem - polovina - vlastni
-        st.markdown(
-            f'<div class="karta"><b>{jmeno}</b><br>'
-            f'Čistý příjem: <span class="mon">{kc(prijem)}</span><br>'
-            f'Stravenky zvlášť (nepočítají se do čistého příjmu): '
-            f'<span class="mon">{kc(strav)}</span><br>'
-            f'Polovina společných plateb: '
-            f'<span class="mon">−{kc(polovina)}</span><br>'
-            f'Vlastní platby: <span class="mon">−{kc(vlastni)}</span><br>'
-            f'<b>Zbývá pro sebe: <span class="mon">{kc(zbyva)}</span></b>'
-            f'</div>', unsafe_allow_html=True)
+        with st.container(border=True):
+            st.write(f"**{jmeno}**")
+            st.metric("Čistý příjem", kc(prijem))
+            st.write(f"Stravenky zvlášť (nepočítají se do čistého "
+                     f"příjmu): {kc(strav)}")
+            st.write(f"Polovina společných plateb: −{kc(polovina)}")
+            st.write(f"Vlastní platby: −{kc(vlastni)}")
+            st.metric("Zbývá pro sebe", kc(zbyva))
     st.caption("Kontrola s výchozími šablonami: Ondřej 13 925 Kč, "
                "manželka 13 525 Kč. Stravenky jsou jen na jídlo a do "
                "„zbývá pro sebe“ se nepočítají.")
@@ -1064,12 +1030,11 @@ with tab_domacnost:
     st.subheader("Dům – splácení bez úroků")
     info = dum_info()
     with st.form("dum_parametry"):
-        d1, d2 = st.columns(2)
-        hod = d1.number_input("Hodnota nemovitosti (Kč)", min_value=0.0,
+        hod = st.number_input("Hodnota nemovitosti (Kč)", min_value=0.0,
                               step=10000.0, value=float(info["hodnota"]))
-        cel = d2.number_input("Celkem ke splacení (Kč)", min_value=0.0,
+        cel = st.number_input("Celkem ke splacení (Kč)", min_value=0.0,
                               step=10000.0, value=float(info["celkem"]))
-        spl = d1.number_input("Měsíční splátka (Kč)", min_value=0.0,
+        spl = st.number_input("Měsíční splátka (Kč)", min_value=0.0,
                               step=500.0, value=float(info["splatka"]))
         if st.form_submit_button("Uložit parametry domu"):
             set_("dum_hodnota", hod)
@@ -1077,10 +1042,9 @@ with tab_domacnost:
             set_("dum_splatka", spl)
             st.success("Uloženo.")
             st.rerun()
-    h1, h2, h3 = st.columns(3)
-    h1.metric("Už zaplaceno", kc(info["zaplaceno"]))
-    h2.metric("Zbývá splatit", kc(info["zbyva"]))
-    h3.metric("Zbývá splátek",
+    st.metric("Už zaplaceno", kc(info["zaplaceno"]))
+    st.metric("Zbývá splatit", kc(info["zbyva"]))
+    st.metric("Zbývá splátek",
               f"{info['zbyva_splatek']} z {info['celkem_splatek']}")
     st.progress(info["procento"] / 100)
     st.write(f"Splaceno {info['procento']:.1f} %. Vlastní podíl: "
@@ -1112,11 +1076,10 @@ with tab_grafy:
         st.info("Zatím tu nejsou data pro grafy. Přidej první pohyb "
                 "v záložce Pohyby.")
     else:
-        g1, g2, g3, g4 = st.columns(4)
-        g1.metric("Příjmy (6 měsíců)", kc(celk_p))
-        g2.metric("Výdaje (6 měsíců)", kc(celk_v))
-        g3.metric("Odloženo (6 měsíců)", kc(celk_o))
-        g4.metric("Rozdíl (6 měsíců)", kc(celk_p - celk_v))
+        st.metric("Příjmy (6 měsíců)", kc(celk_p))
+        st.metric("Výdaje (6 měsíců)", kc(celk_v))
+        st.metric("Odloženo (6 měsíců)", kc(celk_o))
+        st.metric("Rozdíl (6 měsíců)", kc(celk_p - celk_v))
 
         st.subheader("Příjmy, výdaje a odložené za 6 měsíců")
         graf6 = pd.DataFrame([
@@ -1186,15 +1149,13 @@ with tab_grafy:
         for nazev in OBALKY:
             meta = ENVELOPY[nazev]
             zustatek = obalka_zustatek(df, nazev)
-            st.markdown(
-                f'<div class="karta"><span style="color:{meta["barva"]}">●'
-                f'</span> <b>{nazev}</b> &nbsp; <span class="mon">'
-                f'{kc(zustatek)}</span>'
-                + (f' &nbsp;•&nbsp; cíl: {kc(meta["cil"])}'
-                   if meta["cil"] else '')
-                + (f' &nbsp;•&nbsp; měsíční limit: {kc(meta["limit"])}'
-                   if meta["limit"] else '')
-                + '</div>', unsafe_allow_html=True)
+            with st.container(border=True):
+                st.write(f"**{nazev}**")
+                st.metric("Zůstatek", kc(zustatek))
+                if meta["cil"]:
+                    st.write(f"Cíl: {kc(meta['cil'])}")
+                if meta["limit"]:
+                    st.write(f"Měsíční limit: {kc(meta['limit'])}")
 
         st.subheader("Pohyby v obálkách – zvolený měsíc")
         m_g = _mesicni(df, rok_g, mesic_g)
